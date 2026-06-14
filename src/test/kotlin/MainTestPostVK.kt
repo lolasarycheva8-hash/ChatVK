@@ -59,4 +59,24 @@ class WallServiceTest {
         assertEquals(true, post.pinned)
         assertEquals(7, post.postponedId)
     }
+
+    // attachments по умолчанию — пустой массив
+    @Test
+    fun postAttachmentsAreEmptyByDefault() {
+        val post = WallService.add(Post(ownerId = 1, fromId = 1, date = 0))
+        assertTrue(post.attachments.isEmpty())
+    }
+
+    // вложения сохраняются после add
+    @Test
+    fun postAttachmentsArePreservedAfterAdd() {
+        val attachments = arrayOf<Attachment>(
+            PhotoAttachment(Photo(id = 1, ownerId = 1, photo130 = "url130", photo604 = "url604")),
+            AudioAttachment(Audio(id = 2, ownerId = 1, artist = "Artist", title = "Song"))
+        )
+        val post = WallService.add(Post(ownerId = 1, fromId = 1, date = 0, attachments = attachments))
+        assertEquals(2, post.attachments.size)
+        assertTrue(post.attachments[0] is PhotoAttachment)
+        assertTrue(post.attachments[1] is AudioAttachment)
+    }
 }
