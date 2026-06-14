@@ -31,4 +31,32 @@ class WallServiceTest {
         val ghost = Post(id = 999, ownerId = 1, fromId = 1, date = 0, text = "Призрак")
         assertFalse(WallService.update(ghost))
     }
+
+    // Likes: отрицательное количество лайков → исключение
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeLikesCountShouldThrowException() {
+        Likes(count = -1)
+    }
+
+    // nullable поля по умолчанию равны null
+    @Test
+    fun postNullableFieldsAreNullByDefault() {
+        val post = WallService.add(Post(ownerId = 1, fromId = 1, date = 0))
+        assertNull(post.createdBy)
+        assertNull(post.replyOwnerId)
+        assertNull(post.replyPostId)
+        assertNull(post.pinned)
+        assertNull(post.postponedId)
+    }
+
+    // nullable поля можно задать явно
+    @Test
+    fun postNullableFieldsCanBeSet() {
+        val post = WallService.add(
+            Post(ownerId = 1, fromId = 1, date = 0, createdBy = 42, pinned = true, postponedId = 7)
+        )
+        assertEquals(42, post.createdBy)
+        assertEquals(true, post.pinned)
+        assertEquals(7, post.postponedId)
+    }
 }

@@ -3,7 +3,11 @@ data class Likes(
     val userLikes: Boolean = false,
     val canLike: Boolean = true,
     val canPublish: Boolean = true
-)
+) {
+    init {
+        require(count >= 0) { "Количество лайков не может быть отрицательным: $count" }
+    }
+}
 
 data class Comments(
     val count: Int = 0,
@@ -17,18 +21,18 @@ data class Post(
     val id: Int = 0,
     val ownerId: Int,
     val fromId: Int,
-    val createdBy: Int = 0,
+    val createdBy: Int? = null,       // только для постов от имени сообщества
     val date: Int,
     val text: String = "",
-    val replyOwnerId: Int = 0,
-    val replyPostId: Int = 0,
+    val replyOwnerId: Int? = null,    // только если пост — ответ на другой пост
+    val replyPostId: Int? = null,     // только если пост — ответ на другой пост
     val friendsOnly: Boolean = false,
     val comments: Comments = Comments(),
     val likes: Likes = Likes(),
     val markedAsAds: Boolean = false,
     val isFavorite: Boolean = false,
-    val pinned: Boolean = false,
-    val postponedId: Int = 0
+    val pinned: Boolean? = null,      // только у закреплённых постов
+    val postponedId: Int? = null      // только у отложенных постов
 )
 
 object WallService {
@@ -72,20 +76,20 @@ fun main() {
         )
     )
 
-    println("\n После добавления")
+    println("=== После добавления ===")
     for (post in WallService.getAll()) {
         println("id=${post.id}  \"${post.text}\"  лайков=${post.likes.count}")
     }
 
     // Обновляем первый пост: меняем текст и добавляем лайки
-    val updated = post1.copy(text = "Первый пост (изменён)", likes = Likes(count = 60))
+    val updated = post1.copy(text = "Первый пост (изменён)", likes = Likes(count = 10))
     println("\nОбновление id=${updated.id}: ${WallService.update(updated)}")
 
     // Попытка обновить несуществующий пост
     val ghost = Post(id = 999, ownerId = 0, fromId = 0, date = 0, text = "Призрак")
-    println("Обновление id=199 (нет): ${WallService.update(ghost)}")
+    println("Обновление id=999 (нет): ${WallService.update(ghost)}")
 
-    println("\n После обновления")
+    println("\n=== После обновления ===")
     for (post in WallService.getAll()) {
         println("id=${post.id}  \"${post.text}\"  лайков=${post.likes.count}")
     }
