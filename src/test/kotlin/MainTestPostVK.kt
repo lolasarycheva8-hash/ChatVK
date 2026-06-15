@@ -79,4 +79,21 @@ class WallServiceTest {
         assertTrue(post.attachments[0] is PhotoAttachment)
         assertTrue(post.attachments[1] is AudioAttachment)
     }
+
+    // createComment: существующий пост → возвращает комментарий
+    @Test
+    fun createCommentForExistingPostShouldReturnComment() {
+        val post = WallService.add(Post(ownerId = 1, fromId = 1, date = 0))
+        val comment = Comment(fromId = 2, postId = post.id, date = 0, text = "Отличный пост!")
+        val result = WallService.createComment(post.id, comment)
+        assertEquals(comment.text, result.text)
+        assertEquals(comment.fromId, result.fromId)
+    }
+
+    // createComment: несуществующий пост → PostNotFoundException
+    @Test(expected = PostNotFoundException::class)
+    fun createCommentForNonExistingPostShouldThrowException() {
+        val comment = Comment(fromId = 2, postId = 999, date = 0, text = "Комментарий")
+        WallService.createComment(999, comment)
+    }
 }
