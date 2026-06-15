@@ -1,4 +1,1 @@
-Hello
-World
-добавления1
-добавление2
+Hello World

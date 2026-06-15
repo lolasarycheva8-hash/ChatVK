@@ -1,4 +1,3 @@
-// Данные фотографии
 data class Photo(
     val id: Int,
     val ownerId: Int,
@@ -6,7 +5,6 @@ data class Photo(
     val photo604: String = ""
 )
 
-// Данные видео
 data class Video(
     val id: Int,
     val ownerId: Int,
@@ -14,7 +12,6 @@ data class Video(
     val duration: Int = 0
 )
 
-// Данные аудио
 data class Audio(
     val id: Int,
     val ownerId: Int,
@@ -23,7 +20,6 @@ data class Audio(
     val duration: Int = 0
 )
 
-// Данные документа
 data class Doc(
     val id: Int,
     val ownerId: Int,
@@ -32,21 +28,19 @@ data class Doc(
     val ext: String = ""
 )
 
-// Данные ссылки
 data class Link(
     val url: String,
     val title: String = "",
     val description: String = ""
 )
 
-// Базовый sealed class — все вложения наследуются от него
 sealed class Attachment(val type: String)
 
 data class PhotoAttachment(val photo: Photo) : Attachment("photo")
 data class VideoAttachment(val video: Video) : Attachment("video")
 data class AudioAttachment(val audio: Audio) : Attachment("audio")
-data class DocAttachment(val doc: Doc) : Attachment("doc")
-data class LinkAttachment(val link: Link) : Attachment("link")
+data class DocAttachment(val doc: Doc)       : Attachment("doc")
+data class LinkAttachment(val link: Link)    : Attachment("link")
 
 data class Likes(
     val count: Int = 0,
@@ -71,23 +65,38 @@ data class Post(
     val id: Int = 0,
     val ownerId: Int,
     val fromId: Int,
-    val createdBy: Int? = null,       // только для постов от имени сообщества
+    val createdBy: Int? = null,
     val date: Int,
     val text: String = "",
-    val replyOwnerId: Int? = null,    // только если пост — ответ на другой пост
-    val replyPostId: Int? = null,     // только если пост — ответ на другой пост
+    val replyOwnerId: Int? = null,
+    val replyPostId: Int? = null,
     val friendsOnly: Boolean = false,
     val comments: Comments = Comments(),
     val likes: Likes = Likes(),
     val markedAsAds: Boolean = false,
     val isFavorite: Boolean = false,
-    val pinned: Boolean? = null,      // только у закреплённых постов
-    val postponedId: Int? = null,     // только у отложенных постов
+    val pinned: Boolean? = null,
+    val postponedId: Int? = null,
     val attachments: Array<Attachment> = emptyArray()
 )
 
+data class Comment(
+    val id: Int = 0,
+    val fromId: Int,
+    val postId: Int,
+    val date: Int,
+    val text: String = "",
+    val replyToUser: Int? = null,
+    val replyToComment: Int? = null,
+    val attachments: Array<Attachment> = emptyArray(),
+    val likes: Likes = Likes()
+)
+
+class PostNotFoundException(message: String) : RuntimeException(message)
+
 object WallService {
     private var posts = emptyArray<Post>()
+    private var comments = emptyArray<Comment>()
     private var nextId = 1
 
     fun add(post: Post): Post {
@@ -106,8 +115,17 @@ object WallService {
         return false
     }
 
+    fun createComment(postId: Int, comment: Comment): Comment {
+        if (posts.none { it.id == postId }) {
+            throw PostNotFoundException("Пост с id=$postId не найден")
+        }
+        comments += comment
+        return comments.last()
+    }
+
     fun clear() {
         posts = emptyArray()
+        comments = emptyArray()
         nextId = 1
     }
 
@@ -121,7 +139,7 @@ fun main() {
     WallService.add(
         Post(
             ownerId = 12345, fromId = 67890, date = 1716003600,
-            text = "I'm first",
+            text = "I am first",
             likes = Likes(count = 35, userLikes = true),
             comments = Comments(count = 5)
         )
@@ -132,11 +150,9 @@ fun main() {
         println("id=${post.id}  \"${post.text}\"  лайков=${post.likes.count}")
     }
 
-    // Обновляем первый пост: меняем текст и добавляем лайки
     val updated = post1.copy(text = "Hello (изменён)", likes = Likes(count = 10))
     println("\nОбновление id=${updated.id}: ${WallService.update(updated)}")
 
-    // Попытка обновить несуществующий пост
     val ghost = Post(id = 999, ownerId = 0, fromId = 0, date = 0, text = "Призрак")
     println("Обновление id=999 (нет): ${WallService.update(ghost)}")
 
