@@ -17,73 +17,80 @@ class ChatNotFoundException(message: String) : RuntimeException(message)
 class MessageNotFoundException(message: String) : RuntimeException(message)
 class MessageDeletedException(message: String) : RuntimeException(message)
 
-fun List<Message>.lastOrNone(): String =
+fun Sequence<Message>.lastOrNone(): String =
     filter { !it.deleted }
         .lastOrNull()
         ?.text
         ?: "нет сообщений"
 
-fun List<Message>.unread(): List<Message> =
+fun Sequence<Message>.unread(): Sequence<Message> =
     filter { !it.isRead && !it.deleted }
 
 object ChatService {
-    private val chats = mutableListOf<Chat>()
-    private val messages = mutableListOf<Message>()
+    private var chats = mutableListOf<Chat>()
+    private var messages = mutableListOf<Message>()
     private var nextChatId = 1
     private var nextMessageId = 1
 
     fun sendMessage(fromId: Int, toId: Int, text: String): Message {
-        val chat = chats.find {
-            (it.user1Id == fromId && it.user2Id == toId) ||
-                    (it.user1Id == toId && it.user2Id == fromId)
-        } ?: Chat(id = nextChatId++, user1Id = fromId, user2Id = toId).also { chats += it }
-        val message = Message(id = nextMessageId++, fromId = fromId, chatId = chat.id, text = text)
-        messages += message
-        return message
+        val chat = chats.asSequence()
+            .find { (it.user1Id == fromId && it.user2Id == toId) || (it.user1Id == toId && it.user2Id == fromId) }
+            ?: Chat(id = nextChatId++, user1Id = fromId, user2Id = toId).also { chats += it }
+        return Message(id = nextMessageId++, fromId = fromId, chatId = chat.id, text = text)
+            .also { messages += it }
     }
 
     fun deleteMessage(messageId: Int): Boolean {
-        val index = messages.indexOfFirst { it.id == messageId }
-        if (index == -1) throw MessageNotFoundException("Сообщение с id=$messageId не найдено")
-        messages[index] = messages[index].copy(deleted = true)
+        if (messages.asSequence().none { it.id == messageId })
+            throw MessageNotFoundException("Сообщение с id=$messageId не найдено")
+        messages = messages.asSequence()
+            .map { if (it.id == messageId) it.copy(deleted = true) else it }
+            .toMutableList()
         return true
     }
 
     fun editMessage(messageId: Int, text: String): Boolean {
-        val index = messages.indexOfFirst { it.id == messageId }
-        if (index == -1) throw MessageNotFoundException("Сообщение с id=$messageId не найдено")
-        if (messages[index].deleted) throw MessageDeletedException("Сообщение с id=$messageId удалено")
-        messages[index] = messages[index].copy(text = text)
+        val msg = messages.asSequence().find { it.id == messageId }
+            ?: throw MessageNotFoundException("Сообщение с id=$messageId не найдено")
+        if (msg.deleted) throw MessageDeletedException("Сообщение с id=$messageId удалено")
+        messages = messages.asSequence()
+            .map { if (it.id == messageId) it.copy(text = text) else it }
+            .toMutableList()
         return true
     }
 
     fun getChats(): List<Chat> = chats.toList()
 
     fun deleteChat(chatId: Int): Boolean {
-        val index = chats.indexOfFirst { it.id == chatId }
-        if (index == -1) throw ChatNotFoundException("Чат с id=$chatId не найден")
-        chats.removeAt(index)
-        messages.removeAll { it.chatId == chatId }
+        if (chats.asSequence().none { it.id == chatId })
+            throw ChatNotFoundException("Чат с id=$chatId не найден")
+        chats = chats.asSequence().filter { it.id != chatId }.toMutableList()
+        messages = messages.asSequence().filter { it.chatId != chatId }.toMutableList()
         return true
     }
 
     fun getUnreadChatsCount(): Int =
-        chats.count { chat -> messages.unread().any { it.chatId == chat.id } }
+        chats.asSequence()
+            .filter { chat -> messages.asSequence().unread().any { it.chatId == chat.id } }
+            .count()
 
     fun getLastMessages(): List<String> =
-        chats.map { chat -> messages.filter { it.chatId == chat.id }.lastOrNone() }
+        chats.asSequence()
+            .map { chat -> messages.asSequence().filter { it.chatId == chat.id }.lastOrNone() }
+            .toList()
 
     fun getMessages(chatId: Int, count: Int): List<Message> {
-        val index = chats.indexOfFirst { it.id == chatId }
-        if (index == -1) throw ChatNotFoundException("Чат с id=$chatId не найден")
-        val result = messages
+        chats.asSequence().find { it.id == chatId }
+            ?: throw ChatNotFoundException("Чат с id=$chatId не найден")
+        val result = messages.asSequence()
             .filter { it.chatId == chatId && !it.deleted }
+            .toList()
             .takeLast(count)
-        result.forEach { msg ->
-            val msgIndex = messages.indexOfFirst { it.id == msg.id }
-            messages[msgIndex] = messages[msgIndex].copy(isRead = true)
-        }
-        return result
+        val readIds = result.asSequence().map { it.id }.toSet()
+        messages = messages.asSequence()
+            .map { if (it.id in readIds) it.copy(isRead = true) else it }
+            .toMutableList()
+        return result.map { it.copy(isRead = true) }
     }
 
     fun clear() {
@@ -115,19 +122,19 @@ fun main() {
 
     val chats = ChatService.getChats()
 
-    val chat12 = chats.find { (it.user1Id == 1 && it.user2Id == 2) || (it.user1Id == 2 && it.user2Id == 1) }!!
+    val chat12 = chats.asSequence().find { (it.user1Id == 1 && it.user2Id == 2) || (it.user1Id == 2 && it.user2Id == 1) }!!
     println("\nЧитаем сообщения с пользователем 2 (последние 2):")
     ChatService.getMessages(chatId = chat12.id, count = 2).forEach {
         println("  [id=${it.id}] от ${it.fromId}: ${it.text}")
     }
 
-    val chat13 = chats.find { (it.user1Id == 1 && it.user2Id == 3) || (it.user1Id == 3 && it.user2Id == 1) }!!
+    val chat13 = chats.asSequence().find { (it.user1Id == 1 && it.user2Id == 3) || (it.user1Id == 3 && it.user2Id == 1) }!!
     println("\nЧитаем сообщения с пользователем 3 (последние 2):")
     ChatService.getMessages(chatId = chat13.id, count = 2).forEach {
         println("  [id=${it.id}] от ${it.fromId}: ${it.text}")
     }
 
-    val chat36 = chats.find { (it.user1Id == 3 && it.user2Id == 6) || (it.user1Id == 6 && it.user2Id == 3) }!!
+    val chat36 = chats.asSequence().find { (it.user1Id == 3 && it.user2Id == 6) || (it.user1Id == 6 && it.user2Id == 3) }!!
     println("\nЧитаем сообщения с пользователем 6 (последние 1):")
     ChatService.getMessages(chatId = chat36.id, count = 1).forEach {
         println("  [id=${it.id}] от ${it.fromId}: ${it.text}")
